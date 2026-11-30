@@ -24,6 +24,10 @@ class Meetings extends Component
 
     public bool $showCreate = false;
 
+    public bool $showAttach = false;
+
+    public ?int $attachId = null;
+
     public array $form = ['title' => '', 'scheduled_at' => null, 'duration_minutes' => null, 'location' => null];
 
     /** Morph-Alias des Hosts (z. B. 'project'), unter dem Meeting.host_type abgelegt wird. */
@@ -46,11 +50,66 @@ class Meetings extends Component
             ->get();
     }
 
+    /**
+     * Bestehende Meetings, die man diesem Kontext zuordnen kann: die noch host-losen
+     * Meetings des Teams (über Eingang/Aufnahme/Outlook reingekommen, ohne „worum geht's").
+     * Ein Meeting hat genau einen Host — Zuordnen heißt diesen Host setzen, nicht duplizieren.
+     */
+    #[Computed]
+    public function attachable()
+    {
+        $user = Auth::user();
+        if (! $user || ! $user->currentTeam || ! $this->hasContext()) {
+            return collect();
+        }
+
+        return Meeting::query()
+            ->where('team_id', $user->currentTeam->id)
+            ->whereNull('host_type')
+            ->orderByRaw('COALESCE(scheduled_at, created_at) DESC')
+            ->limit(50)
+            ->get();
+    }
+
     public function openCreate(): void
     {
         $this->form = ['title' => '', 'scheduled_at' => null, 'duration_minutes' => null, 'location' => null];
         $this->resetValidation();
+        $this->showAttach = false;
         $this->showCreate = true;
+    }
+
+    public function openAttach(): void
+    {
+        $this->attachId = null;
+        $this->resetValidation();
+        $this->showCreate = false;
+        $this->showAttach = true;
+    }
+
+    /** Ordnet ein bestehendes (host-loses) Meeting des Teams diesem Kontext als Host zu. */
+    public function attachMeeting(): void
+    {
+        $this->validate(['attachId' => 'required|integer']);
+
+        $user = Auth::user();
+        abort_unless($user && $user->currentTeam, 403);
+        abort_unless($this->hasContext(), 404);
+
+        // Nur team-eigene, noch host-lose Meetings — ein bereits zugeordnetes wird nicht „gestohlen".
+        $meeting = Meeting::query()
+            ->where('team_id', $user->currentTeam->id)
+            ->whereNull('host_type')
+            ->find($this->attachId);
+        abort_unless($meeting, 404);
+
+        $meeting->host_type = $this->hostType();
+        $meeting->host_id = (int) $this->contextId;
+        $meeting->save();
+
+        $this->showAttach = false;
+        $this->attachId = null;
+        unset($this->meetings, $this->attachable);
     }
 
     public function createMeeting()

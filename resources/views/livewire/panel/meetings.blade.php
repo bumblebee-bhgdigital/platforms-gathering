@@ -1,6 +1,6 @@
 {{-- Meetings-Reiter im Kontext-Panel: am Host hängende Meetings listen + direkt anlegen.
      Terminal-Idiom (dunkel, --t-*), kein Seiten-Layout. Ein Wurzel-Element. --}}
-@php $meetings = $this->meetings; @endphp
+@php $meetings = $this->meetings; $attachable = $this->attachable; @endphp
 <div class="flex flex-col h-full text-[var(--t-text)]">
     <div class="px-3 py-2 border-b border-white/10 text-[11px] text-[var(--t-text-muted)] flex items-center gap-2">
         <span class="flex-1 min-w-0 truncate">
@@ -26,6 +26,27 @@
                             class="px-2.5 py-1 rounded text-[11px] font-medium bg-[var(--t-accent)] text-white hover:opacity-90 transition">Anlegen & öffnen</button>
                 </div>
             </div>
+        @elseif($showAttach)
+            {{-- Bestehendes (host-loses) Meeting zuordnen — ein Meeting hat genau einen Host. --}}
+            <div class="rounded border border-white/10 bg-white/5 p-2.5 space-y-2">
+                <p class="m-0 text-[11px] leading-relaxed text-[var(--t-text-muted)]">
+                    Bestehendes Meeting hierher holen — es bekommt diesen Kontext als „worum geht's".
+                </p>
+                <select wire:model="attachId"
+                        class="w-full rounded bg-black/20 border border-white/10 px-2.5 py-1.5 text-[12px] text-[var(--t-text)] focus:border-[var(--t-accent)] focus:outline-none">
+                    <option value="">Meeting wählen …</option>
+                    @foreach($attachable as $a)
+                        <option value="{{ $a->id }}">{{ $a->title }}@if($a->scheduled_at) — {{ $a->scheduled_at->translatedFormat('d.m.Y') }}@endif</option>
+                    @endforeach
+                </select>
+                @error('attachId') <p class="m-0 text-[11px] text-rose-400">{{ $message }}</p> @enderror
+                <div class="flex items-center justify-end gap-2 pt-0.5">
+                    <button type="button" wire:click="$set('showAttach', false)"
+                            class="px-2 py-1 text-[11px] text-[var(--t-text-muted)] hover:text-[var(--t-text)] transition">Abbrechen</button>
+                    <button type="button" wire:click="attachMeeting" wire:loading.attr="disabled"
+                            class="px-2.5 py-1 rounded text-[11px] font-medium bg-[var(--t-accent)] text-white hover:opacity-90 transition">Zuordnen</button>
+                </div>
+            </div>
         @else
             <div class="flex items-center gap-2">
                 <button type="button" wire:click="openCreate"
@@ -40,6 +61,13 @@
                     </button>
                 @endif
             </div>
+            @if($attachable->isNotEmpty())
+                <button type="button" wire:click="openAttach"
+                        class="flex w-full items-center gap-1.5 px-1 text-[11px] text-[var(--t-text-muted)] hover:text-[var(--t-text)] transition">
+                    @svg('heroicon-o-link', 'w-3 h-3 shrink-0') Bestehendes Meeting zuordnen
+                    <span class="tabular-nums opacity-70">({{ $attachable->count() }})</span>
+                </button>
+            @endif
         @endif
 
         {{-- Liste --}}
