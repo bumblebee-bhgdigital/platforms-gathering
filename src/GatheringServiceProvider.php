@@ -210,6 +210,21 @@ class GatheringServiceProvider extends ServiceProvider
         Gate::policy(Meeting::class, MeetingPolicy::class);
 
         /**
+         * Kundenansicht im Kunden-Tor (geteilte Knoten in organization): Meetings sind opt_in —
+         * nur registrieren, wenn organization opt_in kennt, sonst landeten sie in jeder Freigabe.
+         */
+        try {
+            if (defined(\Platform\Organization\Services\EntityShareService::class . '::SUPPORTS_OPT_IN')) {
+                $registry = resolve(\Platform\Organization\Services\EntityLinkRegistry::class);
+                if (method_exists($registry, 'registerShareView')) {
+                    $registry->registerShareView(new \Platform\Gathering\Organization\GatheringShareView());
+                }
+            }
+        } catch (\Throwable $e) {
+            // Organization-Modul nicht geladen
+        }
+
+        /**
          * Kontext-Panel-App „Meetings": ein Host (Projekt, Person, Gremium …) bietet sie per
          * page-context an (`'apps' => ['meetings' => true]`), dann erscheint der Reiter rechts
          * neben Dateien/Zeit/Agenda. Gleiches Muster wie home AgendaPanelApp / okr.
