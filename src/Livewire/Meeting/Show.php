@@ -43,6 +43,9 @@ class Show extends Component
     public array $attendeeForm = ['user_id' => null, 'role' => 'member'];
     public array $minutesForm = ['content' => ''];
 
+    public bool $showTime = false;
+    public array $timeForm = ['minutes' => 60, 'work_date' => '', 'note' => ''];
+
     public function mount(Meeting $meeting): void
     {
         Gate::authorize('view', $meeting);
@@ -342,6 +345,69 @@ class Show extends Component
         $this->child(Minutes::class, $minutesId)->delete();
     }
 
+    // ── Zeit ─────────────────────────────────────────────────
+    // Zeit wird auf das Meeting gebucht; über contextParent (Meeting → Host) rollt sie
+    // generisch zur Einheit des Hosts hoch — egal ob Projekt, Package oder Gremium.
+
+    /** Zeiterfassung der Organisation vorhanden? */
+    public static function timeTrackingAvailable(): bool
+    {
+        return class_exists(\Platform\Organization\Models\OrganizationTimeEntry::class)
+            && class_exists(\Platform\Organization\Services\StoreTimeEntry::class);
+    }
+
+    public function openTime(): void
+    {
+        Gate::authorize('view', $this->meeting);
+        $this->timeForm = [
+            'minutes' => (int) ($this->meeting->duration_minutes ?: 60),
+            'work_date' => ($this->meeting->scheduled_at && $this->meeting->scheduled_at->isPast() ? $this->meeting->scheduled_at : now())->format('Y-m-d'),
+            'note' => '',
+        ];
+        $this->resetValidation();
+        $this->showTime = true;
+    }
+
+    /** Eigene Zeit auf das Meeting buchen (Vorbereitung, Teilnahme, Nachbereitung). */
+    public function bookTime(): void
+    {
+        Gate::authorize('view', $this->meeting);
+        abort_unless(self::timeTrackingAvailable(), 404);
+        $this->validate([
+            'timeForm.minutes' => 'required|integer|min:1|max:1440',
+            'timeForm.work_date' => 'required|date',
+            'timeForm.note' => 'nullable|string|max:500',
+        ]);
+        app(\Platform\Organization\Services\StoreTimeEntry::class)->store([
+            'team_id' => (int) $this->meeting->team_id,
+            'user_id' => (int) Auth::id(),
+            'context_type' => $this->meeting->getMorphClass(),
+            'context_id' => (int) $this->meeting->id,
+            'work_date' => $this->timeForm['work_date'],
+            'minutes' => (int) $this->timeForm['minutes'],
+            'note' => trim((string) $this->timeForm['note']) ?: ('Meeting: ' . $this->meeting->title),
+            'metadata' => ['source' => 'gathering_meeting'],
+        ]);
+        $this->showTime = false;
+    }
+
+    /** @return array{total:int,mine:int,people:int} Minuten auf diesem Meeting */
+    protected function timeSummary(): array
+    {
+        if (! self::timeTrackingAvailable()) {
+            return ['total' => 0, 'mine' => 0, 'people' => 0];
+        }
+        $q = \Platform\Organization\Models\OrganizationTimeEntry::query()
+            ->where('context_type', $this->meeting->getMorphClass())
+            ->where('context_id', $this->meeting->id);
+
+        return [
+            'total' => (int) (clone $q)->sum('minutes'),
+            'mine' => (int) (clone $q)->where('user_id', Auth::id())->sum('minutes'),
+            'people' => (int) (clone $q)->distinct()->count('user_id'),
+        ];
+    }
+
     // ── Render ───────────────────────────────────────────────
 
     public function render()
@@ -372,6 +438,8 @@ class Show extends Component
             'roleOptions' => array_map(fn ($r) => ['value' => $r->value, 'label' => $r->label()], AttendeeRole::cases()),
             'userOptions' => $this->teamUsers((int) $meeting->team_id),
             'itemOptions' => $items->values()->map(fn ($i, $k) => ['value' => $i->id, 'label' => ($k + 1) . '. ' . $i->title])->all(),
+            'timeAvailable' => self::timeTrackingAvailable(),
+            'time' => $this->timeSummary(),
         ])->layout('platform::layouts.app');
     }
 

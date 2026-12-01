@@ -325,6 +325,23 @@
                             @endforelse
                         </x-nx-card>
                     </section>
+
+                    {{-- Zeit: Buchung aufs Meeting rollt über den Host zur Einheit in der Organisation hoch --}}
+                    @if($timeAvailable)
+                        <section class="space-y-3">
+                            <div class="flex items-center justify-between gap-2">
+                                <h2 class="m-0 text-sm font-semibold text-[color:var(--nx-text)]">Zeit</h2>
+                                <x-nx-button variant="ghost" size="sm" wire:click="openTime">@svg('heroicon-o-clock', 'w-4 h-4') Zeit buchen</x-nx-button>
+                            </div>
+                            <p class="m-0 text-sm leading-relaxed text-[color:var(--nx-muted)]">
+                                @if($time['total'] > 0)
+                                    {{ \Platform\Organization\Models\OrganizationTimeEntry::formatMinutes($time['total']) }} gebucht von {{ $time['people'] }} {{ $time['people'] === 1 ? 'Person' : 'Personen' }}@if($time['mine'] > 0), davon {{ \Platform\Organization\Models\OrganizationTimeEntry::formatMinutes($time['mine']) }} von dir @endif.
+                                @else
+                                    Noch keine Zeit gebucht. Vorbereitung, Meeting und Nachbereitung zählen zum Host – und damit zur Einheit in der Organisation.
+                                @endif
+                            </p>
+                        </section>
+                    @endif
                 </div>
             </div>
         </div>

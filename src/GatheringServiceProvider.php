@@ -237,6 +237,20 @@ class GatheringServiceProvider extends ServiceProvider
         }
 
         /**
+         * Verortung eines Meetings: NICHT per Dimension Bridge, sondern geerbt vom Host.
+         * Der Provider hält keinen eigenen Link-Typ (morphAliases = []), liefert aber
+         * contextParent(gathering_meeting) → Host. So rollt gebuchte Zeit über den Host
+         * zur Einheit hoch. Registry zuerst auflösen (wirft ohne organization), dann erst
+         * den Provider instanzieren — sonst lädt eine Instanz ohne organization nicht.
+         */
+        try {
+            resolve(\Platform\Organization\Services\EntityLinkRegistry::class)
+                ->register(new \Platform\Gathering\Organization\GatheringEntityLinkProvider());
+        } catch (\Throwable $e) {
+            // Organization-Modul nicht geladen
+        }
+
+        /**
          * Kontext-Panel-App „Meetings": ein Host (Projekt, Person, Gremium …) bietet sie per
          * page-context an (`'apps' => ['meetings' => true]`), dann erscheint der Reiter rechts
          * neben Dateien/Zeit/Agenda. Gleiches Muster wie home AgendaPanelApp / okr.
