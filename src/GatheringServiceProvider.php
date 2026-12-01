@@ -111,6 +111,7 @@ class GatheringServiceProvider extends ServiceProvider
              */
             PlatformCore::registerModule([
                 'key'        => 'gathering', // Eindeutiger Schlüssel
+                'maturity'   => 'beta',
                 'title'      => 'Gathering', // Anzeige-Name
                 'group'      => 'dev',
                 'routing'    => config('gathering.routing'),
