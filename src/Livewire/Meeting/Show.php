@@ -61,7 +61,9 @@ class Show extends Component
             'url' => route('gathering.meetings.show', $this->meeting),
             'source' => 'gathering.meeting.view',
             // Eigene Agenda in der Workbench → die polymorphe Panel-Agenda abschalten (keine Dopplung).
-            'apps' => ['agenda' => false],
+            // Verknüpfungen aus: ein Meeting wird NICHT direkt per Dimension Bridge an eine Entität
+            // gehängt — seine Platzierung ist die des Hosts (worum geht's), via contextParent abgeleitet.
+            'apps' => ['agenda' => false, 'links' => false],
         ];
     }
 
