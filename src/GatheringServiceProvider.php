@@ -210,6 +210,18 @@ class GatheringServiceProvider extends ServiceProvider
         Gate::policy(Meeting::class, MeetingPolicy::class);
 
         /**
+         * Termin → Meeting: die Erzeugungs-Seite der Core-MeetingFromItem-Naht binden.
+         * home ruft sie über die ItemHandoff-Naht (Ziel „meeting") auf, ohne gathering
+         * zu kennen. Guard auf den Contract, damit gathering ohne Core-Inbox lädt.
+         */
+        if (interface_exists(\Platform\Core\Inbox\Contracts\MeetingFromItem::class)) {
+            $this->app->bind(
+                \Platform\Core\Inbox\Contracts\MeetingFromItem::class,
+                \Platform\Gathering\Inbox\GatheringMeetingFromItem::class
+            );
+        }
+
+        /**
          * Kundenansicht im Kunden-Tor (geteilte Knoten in organization): Meetings sind opt_in —
          * nur registrieren, wenn organization opt_in kennt, sonst landeten sie in jeder Freigabe.
          */
