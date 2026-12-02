@@ -271,6 +271,21 @@ class GatheringServiceProvider extends ServiceProvider
          * 
          * $this->registerTools();
          */
+        $this->registerTools();
+    }
+
+    protected function registerTools(): void
+    {
+        try {
+            $registry = resolve(\Platform\Core\Tools\ToolRegistry::class);
+
+            $registry->register(new \Platform\Gathering\Tools\ListMeetingsTool());
+            $registry->register(new \Platform\Gathering\Tools\CreateMeetingTool());
+            $registry->register(new \Platform\Gathering\Tools\AttachMeetingProjectTool());
+            $registry->register(new \Platform\Gathering\Tools\MeetingFromItemTool());
+        } catch (\Throwable $e) {
+            \Log::warning('Gathering: Tool-Registrierung fehlgeschlagen', ['error' => $e->getMessage()]);
+        }
     }
 
     /**
